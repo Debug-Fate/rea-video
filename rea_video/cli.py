@@ -261,6 +261,11 @@ def cmd_apply_review(args) -> int:
                if r["id"] in log["before"] and log["before"][r["id"]] != r["base"]["label"]]
     print(U(f"已并入 {len(log['applied'])}/{len(b['shots'])} 个镜头；改判 {len(changed)} 个", f"merged {len(log['applied'])}/{len(b['shots'])} shots, {len(changed)} changed") +
           (U("：", ": ") + ", ".join(f"{i} {a}→{c}" for i, a, c in changed) if changed else ""))
+    kept = [(r["id"], max(p, key=p.get), r["base"]["label"]) for r in b["shots"]
+            if r["id"] in log["applied"] and (p := r["review"]["label_probs"]) and max(p, key=p.get) != r["base"]["label"]]
+    if kept:
+        print(U(f"{len(kept)} 个镜头的看图判断和最终结论不同，已记录但没有改判：", f"{len(kept)} shots where the review was recorded but did not change the verdict: ") +
+              ", ".join(U(f"{i} 看图 {a}，结论 {c}", f"{i} review {a}, verdict {c}") for i, a, c in kept))
     print(U("结论: ", "Verdict: ") + b['summary']['verdict'])
     print(f"VLM: {b['summary']['vlm']}")
     if log.get("packaging"):

@@ -142,7 +142,7 @@ def vlm_note(info: dict, review: dict | None = None) -> str:
 
     base = _vlm_note(info)
     if review and review.get("shots"):
-        seen = T("由 {by} 看图复核 {n}/{of} 个镜头，已并入结论", "{by} reviewed {n}/{of} shots by eye; merged into the verdict",
+        seen = T("由 {by} 看图复核 {n}/{of} 个镜头", "{by} reviewed {n}/{of} shots by eye",
                  by=review.get("by", "agent"), n=review["shots"], of=review.get("of", "?"))
         return seen if (info.get("status") or "off") == "off" else f"{base.split(semi())[0]}{semi()}{seen}"
     return base
