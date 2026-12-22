@@ -678,7 +678,7 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
             from . import gemini
 
             if gemini.configured():
-                mclient = gemini.GeminiClient()
+                mclient = gemini.GeminiClient(cache_dir=vlm_cache(out))
         _moments(breakdown, out, track, stem_info, mclient)
     if memory:
         from .memory import reapply

@@ -224,7 +224,7 @@ def cmd_review(args) -> int:
     out = Path(args.out_dir)
     b = read_json(out / "breakdown.json")
     set_lang(b.get("lang", "zh"))
-    tasks, answers = build_tasks(b, str(out))
+    tasks, answers = build_tasks(b)
     from .util import dumps_rows
 
     (out / "review_tasks.json").write_text(dumps_rows(tasks), encoding="utf-8")
@@ -448,11 +448,40 @@ def _capsule_command(args, argv: list[str]) -> int:
 
 
 def cmd_remake_run(args) -> int:
+    """Run the jobs that have no video yet: the ones already made are left out unless --force."""
+    from .integrations import finished as fin
+    from .integrations.run_remake import parse_only, picked
+
     jobs = Path(args.jobs).expanduser().resolve()
     try:
-        eng = str((json.loads(jobs.read_text(encoding="utf-8")) or {}).get("engine") or "")
-    except (OSError, ValueError):
-        eng = ""
+        spec = json.loads(jobs.read_text(encoding="utf-8-sig"))
+        only = parse_only(args.only)
+        todo = [j for j in spec["jobs"] if j.get("executor") == "capsule_cinema" and picked(j, *only)]
+        done = set() if args.force else fin.finished(todo, jobs)
+        prints = {fin.job_key(j): fin.fingerprint(j) for j in todo if fin.job_key(j) not in done}
+        engine = str(spec.get("engine") or "")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):  # not a usable jobs.json: the runner says what is wrong
+        return _run_jobs(args, jobs, "")
+    if done:
+        print(U(f"已有视频、参数没变，跳过 {len(done)} 个任务：{', '.join(sorted(done))}（要重新生成加 --force）",
+                f"skipping {len(done)} job(s) that already have a video for the same request: {', '.join(sorted(done))} (--force makes them again)"), flush=True)
+        if not prints:
+            return 0
+    run = jobs
+    if done:  # beside jobs.json, so the runner still writes the same results.json
+        run = jobs.with_name("jobs.pending.json")
+        write_json(run, {**spec, "jobs": [j for j in spec["jobs"] if j.get("executor") != "capsule_cinema" or fin.job_key(j) not in done]})
+    before = fin.results_of(jobs)
+    try:
+        return _run_jobs(args, run, engine)
+    finally:  # also after an interrupted run: what was made is paid for
+        if not args.dry_run:
+            fin.record(prints, before, jobs)
+        if run != jobs:
+            run.unlink(missing_ok=True)
+
+
+def _run_jobs(args, jobs: Path, eng: str) -> int:
     if eng in ("gemini-omni-flash", "veo-3.1"):
         root = _capsule_root(args)
         argv = ["--jobs", str(jobs), "--capsule-root", str(root)]
@@ -1093,6 +1122,7 @@ def main(argv: list[str] | None = None) -> int:
     rr.add_argument("--capsule-root", help="须与 remake-plan 时一致；默认同 remake-plan")
     rr.add_argument("--dry-run", action="store_true", help="只列出任务和参数，不调用模型")
     rr.add_argument("--only", default="", help="只跑这些镜头（逗号分隔）")
+    rr.add_argument("--force", action="store_true", help="已有视频、参数没变的任务也重新生成（会再次计费）")
     rr.add_argument("--python", help="capsule-cinema 的 Python；默认 $CAPSULE_CINEMA_PYTHON 或 <capsule-root>/.venv/bin/python")
     rr.set_defaults(func=cmd_remake_run)
 

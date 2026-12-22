@@ -696,7 +696,7 @@ def _video_reader(cache_dir: Path | None):
     if name == "gemini":
         if not gemini.configured():
             raise ValueError("REA_VLM_VIDEO_READER=gemini needs GEMINI_API_KEY (or GOOGLE_API_KEY)")
-        return gemini.GeminiClient()
+        return gemini.GeminiClient(cache_dir=cache_dir)
     raise ValueError(f"REA_VLM_VIDEO_READER must be agy, claude or gemini, got {name!r}")
 
 
@@ -727,4 +727,4 @@ def make_client(cache_dir: Path | None = None):
     cfg = VLMConfig.from_env()
     if cfg is not None:
         return VLMClient(cfg, cache_dir)
-    return gemini.GeminiClient() if gemini.configured() else None
+    return gemini.GeminiClient(cache_dir=cache_dir) if gemini.configured() else None

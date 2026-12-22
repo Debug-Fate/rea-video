@@ -265,6 +265,13 @@ def load_env_files(paths: Iterable[str | Path]) -> list[str]:
     return loaded
 
 
+def as_rows(value) -> list:
+    """A list field of the answers file. An agent sometimes writes a single item without the list; anything else is empty."""
+    if isinstance(value, list):
+        return value
+    return [value] if isinstance(value, dict) or (isinstance(value, str) and value.strip()) else []
+
+
 def fmt_time(seconds: float) -> str:
     """MM:SS.mmm. Rounds to milliseconds before splitting off the minutes, so 59.9996 is 01:00.000, not 00:60.000."""
     ms = round(max(0.0, float(seconds)) * 1000)
